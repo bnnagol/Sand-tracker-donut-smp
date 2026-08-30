@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Donut SMP — Sand Watch</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0b0e13;color:#f4f7fb}
+.wrap{max-width:900px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center}
+h1{margin:0;font-size:26px}.pill{padding:7px 11px;border-radius:99px;background:#18251f;color:#68e0a4;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+.card{background:#151a22;border:1px solid #252c38;border-radius:18px;padding:18px;box-shadow:0 8px 30px #0003}
+.label{color:#9da8b8;font-size:13px}.price{font-size:42px;font-weight:850;margin:4px 0}
+.good{color:#62e4a0}.bad{color:#ff8181}.muted{color:#9da8b8}
+input{width:100%;margin-top:8px;background:#0e1218;color:white;border:1px solid #303846;border-radius:10px;padding:11px;font-size:16px}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer;margin-top:10px}
+.primary{background:#f1f4f8;color:#111}.secondary{background:#252d39;color:white}
+.bar{height:10px;background:#242b36;border-radius:99px;overflow:hidden;margin:12px 0}.fill{height:100%;width:0;background:#62e4a0;transition:.3s}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;border-bottom:1px solid #252c38}
+.notice{margin-top:14px;padding:13px;border-radius:12px;background:#282116;color:#e9d39b}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#f1f4f8;color:#111;padding:12px 16px;border-radius:12px;display:none;font-weight:750}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>🍩 Donut SMP Sand Watch</h1><div class="pill" id="live">● Demo data</div></div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Tracked /order price</div>
+      <div class="price" id="price">$305</div>
+      <div id="direction" class="good">▲ Above target</div>
+    </div>
+    <div class="card">
+      <div class="label">Your bankroll</div>
+      <div class="price">$56k</div>
+      <div class="muted" id="units"></div>
+    </div>
+    <div class="card">
+      <div class="label">Alert target</div>
+      <input id="target" type="number" value="250" min="1" step="1">
+      <button class="primary" onclick="saveTarget()">Save target</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>🎯 Alert status</h2>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <p id="alertText"></p>
+    <button class="secondary" onclick="simulate()">Simulate price change</button>
+    <button class="secondary" onclick="notifyMe()">Enable browser notifications</button>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>💰 Flip calculator</h2>
+    <table>
+      <tr><th>Item</th><th>Amount</th><th>Cost</th></tr>
+      <tr><td>Sand</td><td id="amount"></td><td id="cost"></td></tr>
+    </table>
+    <p class="muted">Uses your $56,000 bankroll and the tracked price.</p>
+  </div>
+
+  <div class="notice">
+    <b>Data note:</b> this interactive version is wired for a tracked price, but it cannot claim to read the live in-game <code>/order</code> command unless a live Donut SMP data/API source is connected.
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+let price=305, bankroll=56000;
+const $=id=>document.getElementById(id);
+function money(n){return '$'+Number(n).toLocaleString(undefined,{maximumFractionDigits:2})}
+function update(){
+  const target=Number($('target').value)||250;
+  $('price').textContent=money(price);
+  $('units').textContent=Math.floor(bankroll/price).toLocaleString()+' sand at current price';
+  $('amount').textContent=Math.floor(bankroll/price).toLocaleString();
+  $('cost').textContent=money(Math.floor(bankroll/price)*price);
+  const pct=Math.min(100,Math.max(0,(price/target)*100));
+  $('fill').style.width=pct+'%';
+  const hit=price>=target;
+  $('direction').className=hit?'good':'bad';
+  $('direction').textContent=hit?'▲ Above target':'▼ Below target';
+  $('alertText').textContent=hit?'🔔 Sand is at or above your alert price of '+money(target)+'!':'Waiting for sand to reach '+money(target)+'.';
+  if(hit && localStorage.getItem('lastAlert')!==String(target)){
+    localStorage.setItem('lastAlert',String(target));
+    toast('🔔 Sand hit '+money(price)+'!');
+  }
+}
+function saveTarget(){localStorage.setItem('sandTarget',$('target').value);update();toast('Target saved!')}
+function simulate(){
+  price=Math.max(1,Math.round(price+(Math.random()-.45)*80));
+  update();
+}
+async function notifyMe(){
+  if(!('Notification'in window)){toast('Browser notifications are not supported here.');return}
+  const p=await Notification.requestPermission();
+  toast(p==='granted'?'Notifications enabled!':'Notification permission was not granted.');
+}
+function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2500)}
+const saved=localStorage.getItem('sandTarget');if(saved)$('target').value=saved;
+update();
+</script>
+</body>
+</html>
